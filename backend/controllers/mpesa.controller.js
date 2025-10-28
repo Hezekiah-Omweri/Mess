@@ -55,14 +55,12 @@ const initiateSTKPush = asyncHandler(async (req, res) => {
   const userId = req.user._id; // Assuming req.user is populated by auth middleware
 
   if (!amount || !phoneNumber) {
-    res.status(400);
-    throw new Error('Please provide amount and phone number');
+    return res.status(400).json({ message: 'Please provide amount and phone number' });
   }
 
   const communityGroup = await CommunityGroup.findById(groupId);
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   const timestamp = generateTimestamp();
@@ -181,8 +179,7 @@ const getGroupContributions = asyncHandler(async (req, res) => {
 
   const communityGroup = await CommunityGroup.findById(groupId);
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   // Check if the user is either the creator or a member of the group
@@ -193,8 +190,7 @@ const getGroupContributions = asyncHandler(async (req, res) => {
     );
 
   if (!isCreatorOrMember) {
-    res.status(403);
-    throw new Error('Not authorized to view contributions for this community group');
+    return res.status(403).json({ message: 'Not authorized to view contributions for this community group' });
   }
 
   const contributions = await Contribution.find({ group: groupId })
@@ -210,14 +206,12 @@ const downloadContributionsCSV = asyncHandler(async (req, res) => {
 
   const communityGroup = await CommunityGroup.findById(groupId);
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   // Check if the user is the creator of the group
   if (communityGroup.creator.toString() !== req.user._id.toString()) {
-    res.status(403);
-    throw new Error('Only the group creator can download the contributors list');
+    return res.status(403).json({ message: 'Only the group creator can download the contributors list' });
   }
 
   const contributions = await Contribution.find({ group: groupId, status: 'Completed' })

@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Text, VStack, Image, HStack, Popover, PopoverTrigger, PopoverContent, PopoverBody, IconButton, Button, Tooltip, Avatar, Menu, MenuButton, MenuList, MenuItem } from '@chakra-ui/react';
 import { format } from 'date-fns';
 import { MessageStatus } from './MessageStatus';
+import FilePreview from './chat/FilePreview'; // Import the new FilePreview component
 import { FaRegSmile, FaReply, FaShare, FaRegEdit, FaRegTrashAlt, FaEllipsisH, FaRegCopy, FaRegSave } from 'react-icons/fa';
 import { Message } from '../types';
 
@@ -16,6 +17,9 @@ interface MessageBubbleProps {
   createdAt: string;
   fileUrl?: string;
   fileType?: string;
+  mimeType?: string; // Add mimeType to props
+  fileSize?: number;
+  duration?: number;
   isOwnMessage: boolean;
   status?: Message['status']; // Use the Message type for status
   reactions?: { emoji: string; user: { _id: string; name: string } }[];
@@ -30,8 +34,7 @@ interface MessageBubbleProps {
 
 const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 const OWN_MESSAGE_REACTION_EMOJIS = ['🙏', '😥', '😮', '😂', '❤️', '👍'];
-
-const MessageBubble: React.FC<MessageBubbleProps> = ({ _id, content, sender, isOwnMessage, fileUrl, fileType, status, createdAt, reactions = [], onAddReaction, onReply, onForward, onCopy, onEdit, onDelete, onSaveAs }) => {
+const MessageBubble: React.FC<MessageBubbleProps> = ({ _id, content, sender, isOwnMessage, fileUrl, fileType, mimeType, fileSize, duration, status, createdAt, reactions = [], onAddReaction, onReply, onForward, onCopy, onEdit, onDelete, onSaveAs }) => {
   const groupedReactions = reactions.reduce((acc, reaction) => {
     if (!acc[reaction.emoji]) {
       acc[reaction.emoji] = [];
@@ -57,7 +60,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ _id, content, sender, isO
       position="relative"
       _hover={{ '.reaction-button-group': { opacity: 1 } }}
       _after={{
-        content: `""`,
+        content: '""',
         position: "absolute",
         bottom: 0,
         height: "20px",
@@ -65,23 +68,27 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ _id, content, sender, isO
         bg: "transparent",
         ...(isOwnMessage
           ? { right: "-10px", borderBottomLeftRadius: "10px", boxShadow: "-5px 5px 0 0", color: "blue.100", _dark: { color: "blue.800" } }
-          : { left: "-10px", borderBottomRightRadius: "10px", boxShadow: "5px 5px 0 0", color: "gray.200", _dark: { color: "gray.700" } }),
+          : {
+              left: "-10px",
+              borderBottomRightRadius: "10px",
+              boxShadow: "5px 5px 0 0",
+              color: "gray.200",
+              _dark: { color: "gray.700" },
+            }),
       }}
     >
       <VStack align="start" spacing={1}>
-        {fileUrl && fileType === "image" && (
-          <Image src={fileUrl} alt="Uploaded image" borderRadius="md" mb={content ? 1 : 0} maxH="300px" objectFit="contain" />
-        )}
-        {fileUrl && fileType === "video" && (
-          <Box as="video" src={fileUrl} controls borderRadius="md" mb={content ? 1 : 0} maxH="300px" />
-        )}
-        {content && (
+        {fileUrl && fileType && mimeType ? (
+          <FilePreview fileUrl={fileUrl} fileType={fileType} mimeType={mimeType} fileSize={fileSize} duration={duration} />
+        ) : null}
+        {content ? (
           <Box
             whiteSpace="pre-wrap"
             wordBreak="break-word"
+            mt={fileUrl ? 2 : 0} // Add margin-top if there's a file preview above
             dangerouslySetInnerHTML={{ __html: content }}
           />
-        )}
+        ) : null}
         <HStack
           alignSelf="flex-end"
           mt={1}

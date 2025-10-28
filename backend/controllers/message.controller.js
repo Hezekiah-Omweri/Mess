@@ -2,19 +2,17 @@ import asyncHandler from 'express-async-handler';
 import Message from '../models/message.model.js';
 import Chat from '../models/chat.model.js';
 import User from '../models/user.model.js';
-import { uploadToCloudinary } from '../middleware/upload.middleware.js';
+import cloudinary from '../config/cloudinary.js';
 
 // @desc    Send a new message
 // @route   POST /api/messages
 // @access  Private
 export const sendMessage = asyncHandler(async (req, res) => {
-  const { content, chatId, replyTo } = req.body;
-  const file = req.file;
+  const { content, chatId, replyTo, fileUrl, fileType, mimeType } = req.body;
 
-  if (!chatId || (!content && !file)) {
+  if (!chatId || (!content && !fileUrl)) {
     console.log("Invalid data passed into request: Missing chatId or content/file");
-    res.status(400);
-    throw new Error("Invalid data passed into request: Missing chatId or content/file");
+    return res.status(400).json({ message: "Invalid data passed into request: Missing chatId or content/file" });
   }
 
   // --- Security Check: Prevent users from sending messages to SemaChat ---
@@ -23,33 +21,18 @@ export const sendMessage = asyncHandler(async (req, res) => {
     // Allow only the 'SemaChat' user (which is an admin) to send messages here.
     const semaChatUser = await User.findOne({ username: 'SemaChat' });
     if (!semaChatUser || req.user._id.toString() !== semaChatUser._id.toString()) {
-      res.status(403);
-      throw new Error('You cannot send messages to this channel.');
+      return res.status(403).json({ message: 'You cannot send messages to this channel.' });
     }
   }
   // --- End Security Check ---
 
-  let fileUrl = null;
-  let fileType = null;
-
-  if (file) {
-    try {
-      const result = await uploadToCloudinary(file);
-      fileUrl = result.secure_url;
-      fileType = file.mimetype.split('/')[0]; // e.g., 'image', 'video', 'application'
-    } catch (error) {
-      console.error("Error uploading file to Cloudinary:", error);
-      res.status(500);
-      throw new Error("File upload failed");
-    }
-  }
-
   const newMessageData = {
     sender: req.user._id,
-    content: content,
+    content: content || '', // Ensure content is at least an empty string
     chat: chatId,
     fileUrl: fileUrl,
     fileType: fileType,
+    mimeType: mimeType,
     replyTo: replyTo || undefined,
   };
 
@@ -130,15 +113,13 @@ export const deleteMessage = asyncHandler(async (req, res) => {
   const message = await Message.findById(messageId);
 
   if (!message) {
-    res.status(404);
-    throw new Error('Message not found');
+    return res.status(404).json({ message: 'Message not found' });
   }
 
   // Authorization: Only the sender can delete the message
   // Or an admin, which you can add later: || req.user.role === 'admin'
   if (message.sender.toString() !== req.user._id.toString()) {
-    res.status(403);
-    throw new Error('User not authorized to delete this message');
+    return res.status(403).json({ message: 'User not authorized to delete this message' });
   }
 
   await message.deleteOne();
@@ -158,15 +139,13 @@ export const forwardMessage = asyncHandler(async (req, res) => {
   const io = req.app.get('io');
 
   if (!messageId || !chatIds || !Array.isArray(chatIds) || chatIds.length === 0) {
-    res.status(400);
-    throw new Error('Message ID and at least one Chat ID are required.');
+    return res.status(400).json({ message: 'Message ID and at least one Chat ID are required.' });
   }
 
   const originalMessage = await Message.findById(messageId).lean();
 
   if (!originalMessage) {
-    res.status(404);
-    throw new Error('Original message not found');
+    return res.status(404).json({ message: 'Original message not found' });
   }
 
   // Create a new message for each target chat
@@ -177,6 +156,7 @@ export const forwardMessage = asyncHandler(async (req, res) => {
       chat: chatId,
       fileUrl: originalMessage.fileUrl,
       fileType: originalMessage.fileType,
+      mimeType: originalMessage.mimeType,
       isForwarded: true,
     };
     const message = await Message.create(newMessageData);

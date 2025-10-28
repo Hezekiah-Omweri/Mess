@@ -36,7 +36,7 @@ import {
   useDisclosure,
 } from '@chakra-ui/react';
 import { CheckIcon } from '@chakra-ui/icons';
-import { createCommunityGroup, searchUsers as apiSearchUsers } from '../services/api';
+import { createGroupChat, searchUsers as apiSearchUsers } from '../services/api';
 import { useApiRequest } from '../hooks/useApiRequest';
 import { useChatState } from '../context/ChatProvider';
 import { User } from '../types';
@@ -55,14 +55,16 @@ const NewCommunityModal: React.FC<NewCommunityModalProps> = ({ isOpen, onClose }
   const [searchTerm, setSearchTerm] = useState('');
   const toast = useToast();
   const { setChats, setFetchAgain } = useChatState();
-  const { isOpen: isAlertOpen, onOpen: onAlertOpen, onClose: onAlertClose } = useDisclosure();
+  const { isOpen: isAlertOpen, onOpen: onAlertOpen, onClose: onAlertClose } = useDisclosure(); // This line is duplicated, we'll fix it.
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   const { execute: createCommunity, loading: isCreating } = useApiRequest(
-    createCommunityGroup,
+    createGroupChat,
     {
       onSuccess: (response) => {
+        setFetchAgain(prev => !prev); // Trigger a refetch of chats immediately.
         if (response && response._id) {
+          setChats(prev => [response, ...(prev || [])]); // Also optimistically update the UI.
           toast({
             title: 'Community Created!',
             description: `Community "${response.chatName}" has been created.`,
@@ -70,8 +72,7 @@ const NewCommunityModal: React.FC<NewCommunityModalProps> = ({ isOpen, onClose }
             duration: 3000,
             isClosable: true,
           });
-          handleClose();
-          setFetchAgain(prev => !prev); // This is the most important part. It tells the app to re-fetch all chats.
+          onClose();
         }  else {
           console.error("Invalid response from createCommunityGroup:", response);
           toast({
@@ -137,6 +138,7 @@ const NewCommunityModal: React.FC<NewCommunityModalProps> = ({ isOpen, onClose }
       description: communityDescription,
       phoneNumber,
       users: selectedUsers.map(u => u._id),
+      isCommunity: true, // Add flag to distinguish from a regular group
     });
   };
 

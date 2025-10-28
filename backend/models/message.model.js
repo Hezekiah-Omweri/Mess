@@ -15,6 +15,9 @@ const messageSchema = new mongoose.Schema({
     fileType: {
         type: String,
     },
+    mimeType: { // Add this new field
+        type: String,
+    },
     status: {
         type: String,
         enum: ['sending', 'sent', 'delivered', 'read'],

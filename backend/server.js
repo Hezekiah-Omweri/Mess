@@ -15,6 +15,7 @@ import communityGroupRoutes from './api/communityGroup.routes.js';
 import mpesaRoutes from './api/mpesa.routes.js';
 import adminRoutes from './api/admin.routes.js'; // Import admin routes
 import productRoutes from './api/product.routes.js'; // Import product routes
+import fileRoutes from './api/file.routes.js'; // Import file routes
 import { notFound, errorHandler } from './middleware/error.middleware.js';
 
 connectDB();
@@ -51,6 +52,7 @@ app.use('/api/community-groups', communityGroupRoutes);
 app.use('/api/mpesa', mpesaRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/files', fileRoutes);
 
 // Make io accessible in routes
 app.set('io', io);

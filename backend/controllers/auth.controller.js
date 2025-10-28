@@ -12,39 +12,33 @@ export const registerUser = asyncHandler(async (req, res) => {
 
   // Basic validations
   if (!name || !username || !email || !password || !phone || !country) {
-    res.status(400);
-    throw new Error('Please provide all required fields');
+    return res.status(400).json({ message: 'Please provide all required fields' });
   }
 
   // Email format validation
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   if (!emailRegex.test(email)) {
-    res.status(400);
-    throw new Error('Invalid email format');
+    return res.status(400).json({ message: 'Invalid email format' });
   }
 
   // Password length validation
   if (password.length < 6) {
-    res.status(400);
-    throw new Error('Password must be at least 6 characters');
+    return res.status(400).json({ message: 'Password must be at least 6 characters' });
   }
 
   // Phone number validation (basic)
   if (!/^\d+$/.test(phone)) {
-    res.status(400);
-    throw new Error('Phone number must be numeric');
+    return res.status(400).json({ message: 'Phone number must be numeric' });
   }
 
   const userExistsByEmail = await User.findOne({ email });
   if (userExistsByEmail) {
-    res.status(400);
-    throw new Error('User with this email already exists');
+    return res.status(400).json({ message: 'User with this email already exists' });
   }
 
   const userExistsByUsername = await User.findOne({ username });
   if (userExistsByUsername) {
-    res.status(400);
-    throw new Error('Username is already taken');
+    return res.status(400).json({ message: 'Username is already taken' });
   }
 
   const user = await User.create({
@@ -68,8 +62,7 @@ export const registerUser = asyncHandler(async (req, res) => {
       token: generateToken(user._id)
     });
   } else {
-    res.status(400);
-    throw new Error('Invalid user data');
+    return res.status(400).json({ message: 'Invalid user data' });
   }
 });
 
@@ -83,22 +76,24 @@ export const authUser = asyncHandler(async (req, res) => {
   // This also ensures we get a full Mongoose document with methods like .matchPassword().
   const user = await User.findOne({ email }).select('+password');
 
-  // Add a check to ensure the method exists before calling it.
-  if (!user || !(await user.matchPassword(password))) {
-    res.status(401);
-    throw new Error('Invalid email or password');
+  // First, check if the user exists.
+  if (!user) {
+    // Use 401 for both non-existent user and wrong password for security
+    return res.status(401).json({ message: 'Invalid email or password' });
+  }
+  // If the user exists, then check the password.
+  if (!(await user.matchPassword(password))) {
+    return res.status(401).json({ message: 'Invalid email or password' });
   }
 
   // Check if the user is banned or suspended before proceeding
   if (user.isBanned) {
-    res.status(403); // 403 Forbidden is more appropriate here
-    throw new Error('This account has been permanently banned.');
+    return res.status(403).json({ message: 'This account has been permanently banned.' });
   }
 
   if (user.isSuspended) {
     // You might want to check if the suspension has expired
-    res.status(403);
-    throw new Error(`This account is temporarily suspended. Reason: ${user.suspensionReason}`);
+    return res.status(403).json({ message: `This account is temporarily suspended. Reason: ${user.suspensionReason}` });
   }
 
   // If 2FA is not enabled for the user, log them in directly
@@ -142,8 +137,7 @@ export const authUser = asyncHandler(async (req, res) => {
       userId: user._id, // Send userId to use in the verification step
     });
   } catch (err) {
-    res.status(500);
-    throw new Error('Failed to send 2FA code. Please try logging in again.');
+    return res.status(500).json({ message: 'Failed to send 2FA code. Please try logging in again.' });
   }
 });
 
@@ -154,8 +148,7 @@ export const forgotPassword = asyncHandler(async (req, res) => {
   // 1. Get user based on POSTed email
   const user = await User.findOne({ email: req.body.email });
   if (!user) {
-    res.status(404);
-    throw new Error('There is no user with that email address.');
+    return res.status(404).json({ message: 'There is no user with that email address.' });
   }
 
   // 2. Generate the random reset token
@@ -183,9 +176,8 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
     await user.save({ validateBeforeSave: false });
-
-    res.status(500);
-    throw new Error('There was an error sending the email. Try again later!');
+    
+    return res.status(500).json({ message: 'There was an error sending the email. Try again later!' });
   }
 });
 
@@ -206,8 +198,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
 
   // 2. If token has not expired, and there is a user, set the new password
   if (!user) {
-    res.status(400);
-    throw new Error('Token is invalid or has expired');
+    return res.status(400).json({ message: 'Token is invalid or has expired' });
   }
 
   // 3. Set new password
@@ -235,23 +226,20 @@ export const verifyTwoFactorCode = asyncHandler(async (req, res) => {
   const { userId, twoFactorCode } = req.body;
 
   if (!userId || !twoFactorCode) {
-    res.status(400);
-    throw new Error('User ID and 2FA code are required');
+    return res.status(400).json({ message: 'User ID and 2FA code are required' });
   }
 
   const user = await User.findById(userId);
 
   if (!user) {
-    res.status(404);
-    throw new Error('User not found');
+    return res.status(404).json({ message: 'User not found' });
   }
 
   const isCodeValid = user.twoFactorCode === twoFactorCode;
   const isCodeExpired = user.twoFactorCodeExpire < Date.now();
 
   if (!isCodeValid || isCodeExpired) {
-    res.status(400);
-    throw new Error('Invalid or expired 2FA code');
+    return res.status(400).json({ message: 'Invalid or expired 2FA code' });
   }
 
   // Clear the 2FA code fields after successful verification
@@ -278,16 +266,14 @@ export const getMe = asyncHandler(async (req, res) => {
   // This function should return the currently authenticated user's profile.
   // Add a check to ensure req.user is populated by the auth middleware.
   if (!req.user) {
-    res.status(401);
-    throw new Error('Not authorized, no token');
+    return res.status(401).json({ message: 'Not authorized, no token' });
   }
 
   const user = await User.findById(req.user._id).select('-password');
   if (user) {
     res.json(user);
   } else {
-    res.status(404);
-    throw new Error('User not found');
+    return res.status(404).json({ message: 'User not found' });
   }
 });
 
@@ -298,8 +284,7 @@ export const toggleTwoFactor = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
 
   if (!user) {
-    res.status(404);
-    throw new Error('User not found');
+    return res.status(404).json({ message: 'User not found' });
   }
 
   // Toggle the boolean field

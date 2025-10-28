@@ -61,8 +61,6 @@ export const useMoments = ({ filter, search, creatorId }: UseMomentsProps) => {
 
   useEffect(() => {
     console.log('useMoments: Fetching moments with params:', { filter, search, creatorId });
-    setPage(1);
-    setMoments([]);
     fetchMoments({ page: 1, filter, search, creatorId });
   }, [filter, search, creatorId, fetchMoments]);
 

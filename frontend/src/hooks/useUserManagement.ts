@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useApiRequest } from './useApiRequest';
 import { api } from '../services/api';
-import { User } from '../context/AuthContext';
+import { User } from '../types';
 
 interface UserPagination {
   page: number;

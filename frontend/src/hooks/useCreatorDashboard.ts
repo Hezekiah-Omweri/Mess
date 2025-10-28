@@ -6,7 +6,7 @@ import {
   getCreatorEarningsAnalytics,
   getCreatorCommunityTotals,
 } from '../services/api';
-import { User } from '../context/AuthContext';
+import { User } from '../types'; // Standardize User import
 import { useApiRequest } from './useApiRequest';
 
 // Define types for the data we expect from the API

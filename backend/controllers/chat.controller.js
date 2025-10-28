@@ -9,8 +9,7 @@ const accessChat = asyncHandler(async (req, res) => {
   const { userId } = req.body;
   if (!userId) {
     console.log("UserId param not sent with request");
-    res.status(400);
-    throw new Error("UserId param not sent with request");
+    return res.status(400).json({ message: "UserId param not sent with request" });
   }
 
   // Use findOne for efficiency, and $all for a more correct query
@@ -92,20 +91,19 @@ const fetchChats = asyncHandler(async (req, res) => {
   // Fetch all chats (including community group chats) where the user is a member.
   const userChats = await Chat.find({
     users: { $elemMatch: { $eq: req.user._id } },
-    latestMessage: { $exists: true, $ne: null }, // Only return chats that have messages
     chatName: { $ne: "SemaChat" }, // Exclude the SemaChat from the main list
   })
     .populate("users", "-password")
     .populate("groupAdmin", "-password")
-    .populate("latestMessage")
+    // Populate latestMessage and its sender in one go
+    .populate({
+      path: "latestMessage",
+      populate: {
+        path: "sender",
+        select: "name username avatar",
+      },
+    })
     .sort({ updatedAt: -1 });
-
-  // Filter out chats that don't have a latestMessage to prevent population errors
-  const chatsToPopulate = userChats.filter(chat => chat.latestMessage);
-  await User.populate(chatsToPopulate, {
-      path: "latestMessage.sender",
-      select: "name username avatar",
-  });
 
   res.status(200).send(userChats);
 });

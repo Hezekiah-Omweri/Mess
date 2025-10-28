@@ -15,6 +15,7 @@ export const useApiRequest = <T, R>(
   options: UseApiRequestOptions<T, R> = {}
 ) => {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<any>(null);
   const toast = useToast();
   const isMounted = useRef(true);
   const optionsRef = useRef(options);
@@ -32,6 +33,7 @@ export const useApiRequest = <T, R>(
 
   const execute = useCallback(async (params: T) => {
     setLoading(true);
+    setError(null); // Reset error on new request
     try {
       const response = await apiRequest(params);
       if (optionsRef.current.successMessage) {
@@ -52,6 +54,7 @@ export const useApiRequest = <T, R>(
         'An unexpected error occurred.';
       toast({ title: 'Error', description: message, status: 'error', duration: 5000 });
       optionsRef.current.onError?.(error, params);
+      setError(error); // Set error state
     } finally {
       // Only update state if the component is still mounted.
       if (isMounted.current) {
@@ -60,5 +63,5 @@ export const useApiRequest = <T, R>(
     }
   }, [apiRequest, toast]); // The key is that `options` is not in the dependency array.
 
-  return { execute, loading };
+  return { execute, loading, error };
 };

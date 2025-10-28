@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Fragment } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Flex, Spinner, Text, useDisclosure, IconButton, Button } from '@chakra-ui/react';
 import { ArrowBackIcon } from '@chakra-ui/icons';
@@ -12,6 +12,7 @@ import { getCurrencyFromPhone } from '../utils/currency';
 import { useApiRequest } from '../hooks/useApiRequest';
 import { useChatState } from '../context/ChatProvider';
 import { useCommentSystemContext } from '../context/CommentSystemContext';
+import CommentDrawer from '../components/comments/CommentDrawer';
 
 const SingleMomentPage: React.FC = () => {
   const { momentId } = useParams<{ momentId: string }>();
@@ -56,19 +57,19 @@ const SingleMomentPage: React.FC = () => {
 
       const handleMomentLiked = ({ momentId: updatedMomentId, likesCount }: { momentId: string; likesCount: number }) => {
         if (updatedMomentId === momentId) {
-          setMoment(prevMoment => prevMoment ? { ...prevMoment, stats: { ...prevMoment.stats, likes: likesCount } } : null);
+          setMoment(prevMoment => prevMoment ? { ...prevMoment, stats: { ...prevMoment.stats, likes: likesCount, comments: prevMoment.stats?.comments || 0, shares: prevMoment.stats?.shares || 0, views: prevMoment.stats?.views || 0, gifts: prevMoment.stats?.gifts || 0 } } : null);
         }
       };
 
       const handleMomentCommented = ({ momentId: updatedMomentId, commentsCount }: { momentId: string; commentsCount: number }) => {
         if (updatedMomentId === momentId) {
-          setMoment(prevMoment => prevMoment ? { ...prevMoment, stats: { ...prevMoment.stats, comments: commentsCount } } : null);
+          setMoment(prevMoment => prevMoment ? { ...prevMoment, stats: { ...prevMoment.stats, comments: commentsCount, likes: prevMoment.stats?.likes || 0, shares: prevMoment.stats?.shares || 0, views: prevMoment.stats?.views || 0, gifts: prevMoment.stats?.gifts || 0 } } : null);
         }
       };
 
       const handleMomentGifted = ({ momentId: updatedMomentId, giftsReceived }: { momentId: string; giftsReceived: number }) => {
         if (updatedMomentId === momentId) {
-          setMoment(prevMoment => prevMoment ? { ...prevMoment, stats: { ...prevMoment.stats, gifts: giftsReceived } } : null);
+          setMoment(prevMoment => prevMoment ? { ...prevMoment, stats: { ...prevMoment.stats, gifts: giftsReceived, likes: prevMoment.stats?.likes || 0, comments: prevMoment.stats?.comments || 0, shares: prevMoment.stats?.shares || 0, views: prevMoment.stats?.views || 0 } } : null);
         }
       };
 
@@ -101,40 +102,43 @@ const SingleMomentPage: React.FC = () => {
   if (!moment) return <Flex justify="center" align="center" h="100vh"><Text>Moment not found.</Text></Flex>;
 
   return (
-    <Flex h="100vh" w="full" align="center" justify="center" bg="black" position="relative">
-      {/* Back Button */}
-      <Button
-        aria-label="Go back"
-        leftIcon={<ArrowBackIcon />}
-        position="absolute"
-        top="20px"
-        left="20px"
-        zIndex={20}
-        onClick={() => navigate(-1)}
-        bg="blackAlpha.600"
-        color="white"
-        _hover={{ bg: "blackAlpha.800" }}
-        size="lg"
-      >
-        Back
-      </Button>
+    <>
+      <Flex h="100vh" w="full" align="center" justify="center" bg="black" position="relative">
+        {/* Back Button */}
+        <Button
+          aria-label="Go back"
+          leftIcon={<ArrowBackIcon />}
+          position="absolute"
+          top="20px"
+          left="20px"
+          zIndex={20}
+          onClick={() => navigate(-1)}
+          bg="blackAlpha.600"
+          color="white"
+          _hover={{ bg: "blackAlpha.800" }}
+          size="lg"
+        >
+          Back
+        </Button>
 
-      <MomentCardContainer
-        moment={moment} // Pass the moment data
-        onCommentClick={openComments}
-        onGiftOpen={handleGiftOpen}
-        isUserGuest={isUserGuest}
-        onGuestAction={onGuestModalOpen}
-        // These props are for the main feed and are not needed here.
-        isMuted={true} // Mute by default on this page
-        onToggleMute={() => {}}
-        onVolumeChange={() => {}}
-      />
-      {isUserGuest && <LoginModal isOpen={isGuestModalOpen} onClose={onGuestModalClose} />}
-      {selectedGift && (
-        <MpesaModal isOpen={isMpesaModalOpen} onClose={onMpesaModalClose} giftType={selectedGift.giftType} amount={selectedGift.amount} currencySymbol={currencySymbol} />
-      )}
-    </Flex>
+        <MomentCardContainer
+          moment={moment} // Pass the moment data
+          onCommentClick={openComments}
+          onGiftOpen={handleGiftOpen}
+          isUserGuest={isUserGuest}
+          onGuestAction={onGuestModalOpen}
+          // These props are for the main feed and are not needed here.
+          isMuted={true} // Mute by default on this page
+          onToggleMute={() => {}}
+          onVolumeChange={() => {}}
+        />
+        {isUserGuest && <LoginModal isOpen={isGuestModalOpen} onClose={onGuestModalClose} />}
+        {selectedGift && (
+          <MpesaModal isOpen={isMpesaModalOpen} onClose={onMpesaModalClose} giftType={selectedGift.giftType} amount={selectedGift.amount} currencySymbol={currencySymbol} />
+        )}
+      </Flex>
+      <CommentDrawer />
+    </>
   );
 };
 

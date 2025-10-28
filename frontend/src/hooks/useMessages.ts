@@ -1,40 +1,114 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useToast } from '@chakra-ui/react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Message } from '../types';
+import { fetchMessages, sendMessage as apiSendMessage } from '../services/api'; // This line should already be correct
 import { useChatState } from '../context/ChatProvider';
-import { Message, Chat } from '../types';
-import { sendMessage as apiSendMessage, fetchMessages } from '../services/api';
+import { useAuth } from './useAuth';
 
-export const useMessages = (chatId?: string) => {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [sending, setSending] = useState(false);
-  const { socket, setFetchAgain, fetchAgain } = useChatState();
-  const toast = useToast();
+export const useMessages = (chatId: string | undefined) => {
+  const { user } = useAuth();
+  const { socket } = useChatState();
+  const queryClient = useQueryClient();
 
-  const loadMessages = useCallback(async () => {
-    if (!chatId) return;
-    setLoading(true);
-    try {
-      const messagesData = await fetchMessages(chatId);
-      setMessages(messagesData);
-    } catch (error) {
-      console.error('Failed to fetch messages.', error);
-      toast({ title: 'Error fetching messages', status: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  }, [chatId, toast]); // This was correct, but let's double-check the logic. The previous analysis was slightly off.
+  const { data: messages = [], isLoading: loading, refetch } = useQuery<Message[]>({
+    queryKey: ['messages', chatId],
+    queryFn: () => fetchMessages(chatId!),
+    enabled: !!chatId,
+    staleTime: 1000 * 60 * 5, // 5 minutes
+  });
+
+  const setMessages = (updater: React.SetStateAction<Message[]>) => {
+    queryClient.setQueryData<Message[]>(['messages', chatId], (oldData) => {
+      const currentData = oldData || [];
+      if (typeof updater === 'function') {
+        return updater(currentData);
+      }
+      return updater;
+    });
+  };
+
+  type SendMessagePayload = Parameters<typeof apiSendMessage>[0];
+  type OptimisticContext = { previousMessages: Message[], optimisticMessageId: string } | undefined;
+
+  const { mutateAsync: sendMessage, isPending: sending } = useMutation<
+    Message,
+    Error,
+    SendMessagePayload,
+    OptimisticContext
+  >({
+    mutationFn: apiSendMessage,
+    onMutate: async (newMessagePayload: SendMessagePayload) => {
+      if (!chatId) return;
+
+      await queryClient.cancelQueries({ queryKey: ['messages', chatId] });
+      const previousMessages = queryClient.getQueryData<Message[]>(['messages', chatId]) || [];
+
+      const optimisticMessage: Message = {
+        _id: `temp-${Date.now()}`,
+        sender: { _id: user!._id, name: user!.name, avatar: user!.avatar },
+        chat: { _id: chatId, users: [], isGroupChat: false, chatName: '' }, // Simplified chat object
+        createdAt: new Date().toISOString(),
+        status: 'sending',
+        ...newMessagePayload,
+      };
+
+      setMessages([...previousMessages, optimisticMessage]);
+
+      return { previousMessages, optimisticMessageId: optimisticMessage._id };
+    },
+    onSuccess: (sentMessage, _variables, context) => {
+      if (socket) {
+        socket.emit('new message', sentMessage);
+      }
+      // Replace optimistic message with the real one from the server
+      setMessages(prev =>
+        prev.map(msg => (msg._id === context?.optimisticMessageId ? sentMessage : msg))
+      );
+      queryClient.invalidateQueries({ queryKey: ['chats'] }); // To update latestMessage in chat list
+    },
+    onError: (err, _variables, context) => {
+      console.error("Failed to send message:", err);
+      // Revert to the previous state on error
+      if (context?.previousMessages) {
+        setMessages(context.previousMessages);
+      }
+      // Optionally show a toast
+    },
+    onSettled: () => {
+      // Refetch messages to ensure consistency, though optimistic updates handle most of it.
+      // queryClient.invalidateQueries({ queryKey: ['messages', chatId] });
+    },
+  });
 
   useEffect(() => {
-    loadMessages();
-  }, [chatId, fetchAgain, loadMessages]);
+    if (!socket || !chatId) return;
+
+    const handleMessageDeleted = ({ messageId }: { messageId: string }) => {
+      setMessages(prev => prev.filter(m => m._id !== messageId));
+    };
+
+    socket.on('message deleted', handleMessageDeleted);
+
+    return () => {
+      socket.off('message deleted', handleMessageDeleted);
+    };
+  }, [socket, chatId]);
 
   useEffect(() => {
     if (!socket) return;
 
     const messageReceivedHandler = (newMessage: Message) => {
       if (newMessage.chat._id === chatId) {
-        setMessages((prev) => [...prev, newMessage]);
+        // The mutation's onSuccess handles updating our own optimistic message.
+        // This handler should only add messages from other users.
+        if (newMessage.sender._id === user?._id) {
+          return;
+        }
+        setMessages((prev) => {
+          // Otherwise, if it's a message from another user and not already present, add it.
+          if (prev.some(msg => msg._id === newMessage._id)) return prev;
+          return [...prev, newMessage];
+        });
       }
     };
 
@@ -42,7 +116,7 @@ export const useMessages = (chatId?: string) => {
     return () => {
       socket.off('message received', messageReceivedHandler);
     };
-  }, [socket, chatId]);
+  }, [socket, chatId, user?._id, setMessages]);
 
   useEffect(() => {
     if (!socket) return;
@@ -65,19 +139,5 @@ export const useMessages = (chatId?: string) => {
     };
   }, [socket, chatId]);
 
-  const sendMessage = async (data: any, isFormData = false) => {
-    setSending(true);
-    try {
-      const newMessage = await apiSendMessage(data);
-      socket?.emit('new message', newMessage);
-      setMessages((prev) => [...prev, newMessage]);
-      setFetchAgain(prev => !prev); // Trigger a refetch in ChatList to update latestMessage
-    } catch (error) {
-      toast({ title: 'Error sending message', status: 'error' });
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return { messages, loading, sending, sendMessage };
+  return { messages, setMessages, loading, sending, sendMessage, refetchMessages: refetch };
 };

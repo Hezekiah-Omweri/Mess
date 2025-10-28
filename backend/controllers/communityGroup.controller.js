@@ -21,8 +21,7 @@ const createCommunityGroup = asyncHandler(async (req, res) => {
   console.log('Attempting to create community group with:', { name, description, phoneNumber, creator: req.user._id });
   if (!name || !phoneNumber) {
     console.error('Validation Error: Community name or phone number missing.');
-    res.status(400);
-    throw new Error('Please enter all the required fields');
+    return res.status(400).json({ message: 'Please enter all the required fields' });
   }
 
   // --- Phone Number Standardization ---
@@ -31,8 +30,7 @@ const createCommunityGroup = asyncHandler(async (req, res) => {
   const parsedNumber = parsePhoneNumberFromString(phoneNumber, 'KE');
 
   if (!parsedNumber || !parsedNumber.isValid()) {
-    res.status(400);
-    throw new Error('Invalid phone number provided.');
+    return res.status(400).json({ message: 'Invalid phone number provided.' });
   }
 
   const e164PhoneNumber = parsedNumber.format('E.164'); // e.g., +254740210237
@@ -63,8 +61,7 @@ const createCommunityGroup = asyncHandler(async (req, res) => {
 
   if (!communityGroup) {
     console.error('Database Error: Failed to create the community group.');
-    res.status(400);
-    throw new Error('Failed to create the community group');
+    return res.status(400).json({ message: 'Failed to create the community group' });
   }
 
   // Also create a corresponding Chat for the community group
@@ -123,8 +120,7 @@ const getCommunityGroupById = asyncHandler(async (req, res) => {
     .populate('members', 'name email');
 
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   // Check if the user is either the creator or a member of the group
@@ -135,8 +131,7 @@ const getCommunityGroupById = asyncHandler(async (req, res) => {
     );
 
   if (!isCreatorOrMember) {
-    res.status(403);
-    throw new Error('Not authorized to access this community group');
+    return res.status(403).json({ message: 'Not authorized to access this community group' });
   }
 
   res.status(200).json(communityGroup);
@@ -151,14 +146,12 @@ const updateCommunityGroup = asyncHandler(async (req, res) => {
   const communityGroup = await CommunityGroup.findById(req.params.id);
 
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   // Check if the logged-in user is the creator of the group
   if (communityGroup.creator.toString() !== req.user._id.toString()) {
-    res.status(403);
-    throw new Error('Not authorized to update this community group');
+    return res.status(403).json({ message: 'Not authorized to update this community group' });
   }
 
   communityGroup.name = name || communityGroup.name;
@@ -184,14 +177,12 @@ const deleteCommunityGroup = asyncHandler(async (req, res) => {
   const communityGroup = await CommunityGroup.findById(req.params.id);
 
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   // Check if the logged-in user is the creator of the group
   if (communityGroup.creator.toString() !== req.user._id.toString()) {
-    res.status(403);
-    throw new Error('Not authorized to delete this community group');
+    return res.status(403).json({ message: 'Not authorized to delete this community group' });
   }
 
   await communityGroup.deleteOne(); // Use deleteOne() instead of remove()
@@ -207,33 +198,28 @@ const addMemberToGroup = asyncHandler(async (req, res) => {
   const { id: groupId } = req.params;
 
   if (!userId) {
-    res.status(400);
-    throw new Error('Please provide a user ID to add');
+    return res.status(400).json({ message: 'Please provide a user ID to add' });
   }
 
   const communityGroup = await CommunityGroup.findById(groupId);
 
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   // Check if the logged-in user is the creator of the group
   if (communityGroup.creator.toString() !== req.user._id.toString()) {
-    res.status(403);
-    throw new Error('Not authorized to add members to this community group');
+    return res.status(403).json({ message: 'Not authorized to add members to this community group' });
   }
 
   const userToAdd = await User.findById(userId);
   if (!userToAdd) {
-    res.status(404);
-    throw new Error('User to add not found');
+    return res.status(404).json({ message: 'User to add not found' });
   }
 
   // Check if user is already a member
   if (communityGroup.members.includes(userId)) {
-    res.status(400);
-    throw new Error('User is already a member of this group');
+    return res.status(400).json({ message: 'User is already a member of this group' });
   }
 
   communityGroup.members.push(userId);
@@ -264,22 +250,19 @@ const removeMemberFromGroup = asyncHandler(async (req, res) => {
   const communityGroup = await CommunityGroup.findById(groupId);
 
   if (!communityGroup) {
-    res.status(404);
-    throw new Error('Community group not found');
+    return res.status(404).json({ message: 'Community group not found' });
   }
 
   // Check if the logged-in user is the creator of the group
   if (communityGroup.creator.toString() !== req.user._id.toString()) {
-    res.status(403);
-    throw new Error('Not authorized to remove members from this community group');
+    return res.status(403).json({ message: 'Not authorized to remove members from this community group' });
   }
 
   // Check if user is a member
   if (!communityGroup.members.includes(userId)) {
-    res.status(400);
-    throw new Error('User is not a member of this group');
+    return res.status(400).json({ message: 'User is not a member of this group' });
   }
-
+  
   communityGroup.members = communityGroup.members.filter(
     (member) => member.toString() !== userId
   );

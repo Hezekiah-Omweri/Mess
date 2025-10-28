@@ -150,7 +150,6 @@ const MomentCardContainer: React.FC<MomentCardContainerProps> = ({
             onVolumeChange={onVolumeChange}
             isUserGuest={isUserGuest}
             onGuestAction={onGuestAction}
-            onViewCreatorFeed={onViewCreatorFeed}
             isPaused={isPaused}
             onTogglePlayPause={togglePlayPause}
           />
@@ -172,7 +171,6 @@ const MomentCardContainer: React.FC<MomentCardContainerProps> = ({
             onGiftOpen={onGiftOpen}
             isUserGuest={isUserGuest}
             onGuestAction={onGuestAction}
-            onViewCreatorFeed={onViewCreatorFeed}
           />
         </VStack>
       </Box>

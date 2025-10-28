@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Box, Flex, Text, useToast, CloseButton, HStack } from '@chakra-ui/react';
 import { useChatState } from '../context/ChatProvider';
 import ChatInput from './chat/ChatInput';
-import GroupContributionsList from './GroupContributionsList';
+import CommunityContributionsList from './CommunityContributionsList';
 import SingleChatHeader from './SingleChatHeader';
 import MessageList from './MessageList';
 import { useMessages } from '../hooks/useMessages';
@@ -156,42 +156,57 @@ const SingleChat = () => {
 
   if (!selectedChat) {
     return (
-      <Flex direction="column" h="100%" w="100%">
-        <Box flex="1" overflowY="auto" p={{ base: 2, md: 4 }} bg="#ece5dd">
-          <MessageList messages={sampleMessages} loading={false} onAddReaction={handleAddReaction} />
-          {/* This is a sample view, but for consistency, overflow should be handled here too if it were a real chat view */}
-        </Box>
-        <Box p={4} bg="gray.100" textAlign="center">
-          <Text fontSize="sm" color="gray.600">Select a chat to start messaging</Text>
-        </Box>
-      </Flex>
+      <Box
+        display="flex"
+        alignItems="center"
+        justifyContent="center"
+        h="100%"
+        bg="#f0f2f5"
+        _dark={{ bg: "gray.800" }}
+      >
+        <Text fontSize="xl" color="gray.500">Select a chat to start messaging</Text>
+      </Box>
     );
   }
   // --- END: Sample messages for demonstration ---
 
   const handleSendMessage = async (messageText: string, file?: File) => {
-    if (!selectedChat) return;
+    // Ensure selectedChat and its _id are valid before proceeding
+    if (!selectedChat || !selectedChat._id) {
+      console.error("SingleChat: selectedChat or selectedChat._id is missing. Cannot send message.");
+      toast({ title: 'Error', description: 'Chat is not properly selected. Please try again.', status: 'error', duration: 5000, isClosable: true });
+      return; // Stop execution if chat ID is missing
+    }
 
     try {
-      const messageData: { chatId: string; content: string; replyTo?: string } = {
-        chatId: selectedChat._id,
-        content: messageText,
-        replyTo: replyingTo?._id,
-      };
-
       if (file) {
-        const formData = new FormData();
-        Object.entries(messageData).forEach(([key, value]) => {
-          if (value) formData.append(key, String(value));
+        // Step 1: Upload the file
+        const { fileUrl, fileType, mimeType } = await api.uploadFile(file); // This should ideally return fileSize and duration from backend
+        const simulatedDuration = fileType === 'video' ? Math.floor(Math.random() * (300 - 10) + 10) : undefined; // Simulate duration for video
+        // Step 2: Send message with file URL
+        await sendMessage({
+          chatId: selectedChat._id,
+          content: messageText,
+          fileUrl,
+          fileType,
+          mimeType,
+          fileSize: file.size, // Pass file size from the File object
+          duration: simulatedDuration, // Pass simulated duration
+          replyTo: replyingTo?._id,
         });
-        formData.append('file', file);
-        await sendMessage(formData, true);
       } else {
-        await sendMessage(messageData);
+        // Send a regular text message
+        await sendMessage({
+          chatId: selectedChat._id,
+          content: messageText,
+          replyTo: replyingTo?._id,
+        });
       }
       setReplyingTo(null); // Clear reply context after sending
     } catch (error) {
-      console.error('Failed to send message', error);
+      console.error('Failed to send message:', error);
+      const errorMessage = (error as any).response?.data?.message || 'Error sending message. Please check the file and try again.';
+      toast({ title: 'Message Send Failed', description: errorMessage, status: 'error', duration: 5000, isClosable: true });
     }
   };
 
@@ -200,7 +215,7 @@ const SingleChat = () => {
 
   return (
     <Flex direction="column" h="100%" w="100%">
-      {selectedChat && <SingleChatHeader chat={selectedChat} />}
+      {selectedChat && <SingleChatHeader chat={selectedChat} messages={messages} />}
 
       {isCommunityGroup ? (
         <Flex flex="1" overflow="hidden">
@@ -240,7 +255,7 @@ const SingleChat = () => {
               msOverflowStyle: 'none',
               scrollbarWidth: 'none',
             }}>
-            {selectedChat && <GroupContributionsList groupId={selectedChat._id} />}
+            {selectedChat && <CommunityContributionsList groupId={selectedChat._id} />}
           </Box>
         </Flex>
       ) : (

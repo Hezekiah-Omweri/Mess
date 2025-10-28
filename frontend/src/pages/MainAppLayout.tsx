@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Box, Flex, VStack, useToast } from '@chakra-ui/react';
 import IconSidebar from '../components/IconSidebar';
 import PageHeader from '../components/PageHeader';
-import CommentDrawer from '../components/comments/CommentDrawer';
 // Removed: import { CommentSystemProvider } from '../context/CommentSystemContext'; // This is already provided in App.tsx
 import MomentMessages from '../components/MomentMessages';
 import { useChatState } from '../context/ChatProvider';
@@ -82,7 +81,6 @@ const MainAppLayout: React.FC = () => {
             </Box>
 
             {/* These panels will only render if their respective contexts say they are open */}
-            <CommentDrawer />
             <MomentMessages />
           </Flex>
         </VStack>

@@ -28,7 +28,7 @@ import ErrorBoundary from '../ErrorBoundary';
 
 const ChatList: React.FC = () => {
   const { user, logout } = useAuth();
-  const { selectedChat, setSelectedChat, chats, fetchChats } = useChatState();
+  const { selectedChat, setSelectedChat, chats, fetchChats, loading } = useChatState();
   const toast = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
@@ -101,8 +101,8 @@ const ChatList: React.FC = () => {
           onTicketsOpen={ticketsModal.onOpen}
         />
         <Box flex="1" overflowY="auto" px={2}>
-          {chats.length === 0 && searchTerm === '' ? ( // Assuming loading if chats are empty and no search term
-            <ChatLoading />
+          {loading ? (
+            <ChatLoading /> // Show loading skeleton only when actively fetching
           ) : filteredChats.length > 0 ? (
             <VStack spacing={0} align="stretch">
               {filteredChats.map((chat) => (

@@ -12,6 +12,7 @@ import MomentsSidebar from '../components/MomentsSidebar';
 import { Moment, User } from '../types';
 import UserSearchSidebar from '../components/UserSearchSidebar';
 import LoginModal from '../components/LoginModal';
+import MpesaModal from '../components/MpesaModal';
 import ShopHome from './ShopHome'; // Import the shop home page
 
 const MomentsPage: React.FC = () => {
@@ -22,7 +23,9 @@ const MomentsPage: React.FC = () => {
   const currencySymbol = getCurrencyFromPhone(user?.phone || '');
   const feedContainerRef = useRef<HTMLDivElement>(null);
 
+  const { isOpen: isMpesaModalOpen, onOpen: onMpesaModalOpen, onClose: onMpesaModalClose } = useDisclosure();
   const { isOpen: isGuestModalOpen, onOpen: onGuestModalOpen, onClose: onGuestModalClose } = useDisclosure();
+  const [selectedGift, setSelectedGift] = useState<{ giftType: string; amount: number; creator: User } | null>(null);
 
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState(''); // New state for search query
@@ -41,8 +44,15 @@ const MomentsPage: React.FC = () => {
   const isUserGuest = !user;
 
   const handleGiftOpen = useCallback((giftType: string, amount: number) => {
-    // This logic is now handled within the MomentCardContainer and its children.
-  }, [isUserGuest]);
+    if (isUserGuest) {
+      onGuestModalOpen();
+      return;
+    }
+    // For now, we don't have the specific creator here, so we can't get the phone.
+    // This will be addressed by passing the creator to this function.
+    setSelectedGift({ giftType, amount, creator: moments[0]?.creator }); // Placeholder for creator
+    onMpesaModalOpen();
+  }, [isUserGuest, onGuestModalOpen, moments]);
 
   const handleSearchActive = useCallback((isActive: boolean) => {
     setIsSearchActive(isActive);
@@ -178,6 +188,15 @@ const MomentsPage: React.FC = () => {
 
       {/* Render the LoginModal, controlled by the state in this component */}
       {isUserGuest && <LoginModal isOpen={isGuestModalOpen} onClose={onGuestModalClose} />}
+      {selectedGift && selectedGift.creator && (
+        <MpesaModal
+          isOpen={isMpesaModalOpen}
+          onClose={onMpesaModalClose}
+          giftType={selectedGift.giftType}
+          amount={selectedGift.amount}
+          currencySymbol={getCurrencyFromPhone(selectedGift.creator.phone || '')}
+        />
+      )}
     </Box>
   );
 };

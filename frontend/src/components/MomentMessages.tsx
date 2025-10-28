@@ -91,8 +91,11 @@ const MomentMessages: React.FC = () => {
           const chatAvatar = otherUser ? otherUser.avatar : chat.chatAvatar;
 
           return (
-            <HStack key={chat._id} p={2} _hover={{ bg: useColorModeValue('gray.100', 'gray.600') }} borderRadius="md" cursor="pointer" onClick={() => setSelectedChat(chat)}>
-              <Avatar size="sm" name={chatName} src={chatAvatar} />
+            <HStack
+              key={chat._id}
+              p={2} _hover={{ bg: useColorModeValue('gray.100', 'gray.600') }}
+              borderRadius="md" cursor="pointer" onClick={() => setSelectedChat(chat)}>
+              <Avatar size="sm" name={chatName} src={chatAvatar || ''} />
               <VStack align="start" spacing={0} flex="1" minW={0}>
                 <Text fontWeight="bold" fontSize="sm" noOfLines={1}>{chatName}</Text>
                 <Text fontSize="xs" color="gray.500" noOfLines={1}>{chat.latestMessage?.content || 'No messages yet'}</Text>

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { User } from '../context/AuthContext';
+import { User } from '../types'; // Standardize User import
 import { Chat, Message, Moment, Contribution, Group, WithdrawalRequest, SignupData, LoginCredentials, TwoFactorCredentials } from '../types';
 
 export const api = axios.create({
@@ -176,7 +176,13 @@ export const unfollowUser = async (userId: string) => {
   return userId;
 };
 
-export const createGroupChat = async (payload: { name: string; description?: string; users: string[] }): Promise<Chat> => {
+export const createGroupChat = async (payload: {
+  name: string;
+  description?: string;
+  users: string[];
+  phoneNumber?: string; // Add optional phoneNumber
+  isCommunity?: boolean; // Add optional isCommunity flag
+}): Promise<Chat> => {
   const { data } = await api.post('/chats/group', payload);
   return data;
 };
@@ -247,7 +253,27 @@ export const getCreatorCommunityTotals = async (userId: string): Promise<{ data:
   return new Promise(resolve => setTimeout(() => resolve({ data: [] }), 500));
 };
 
-export const sendMessage = async (payload: { content: string; chatId: string }): Promise<Message> => {
+/**
+ * Step 1: Upload the file to the server and get its URL.
+ */
+export const uploadFile = async (file: File): Promise<{ fileUrl: string; fileType: string; mimeType: string }> => {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const { data } = await api.post('/files/upload', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return data;
+};
+
+/**
+ * Step 2: Send the message with the file URL obtained from uploadFile.
+ * This function is now simplified and reuses the existing sendMessage endpoint.
+ */
+export const sendMessage = async (payload: { content: string; chatId: string; fileUrl?: string; fileType?: string; mimeType?: string; fileSize?: number; duration?: number; replyTo?: string }): Promise<Message> => {
+  // This now calls the same endpoint as a regular text message.
   const { data } = await api.post('/messages', payload);
   return data;
 };
@@ -303,11 +329,6 @@ export const likeMoment = async (momentId: string): Promise<{ likes: string[] }>
 
 export const unlikeMoment = async (momentId: string): Promise<{ likes: string[] }> => {
   const { data } = await api.put(`/moments/${momentId}/unlike`);
-  return data;
-};
-
-export const sendGift = async (payload: { creatorId: string; value: number; momentId?: string }): Promise<any> => {
-  const { data } = await api.post('/gifts', payload);
   return data;
 };
 
